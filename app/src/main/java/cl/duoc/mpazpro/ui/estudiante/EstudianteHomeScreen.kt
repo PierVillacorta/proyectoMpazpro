@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cl.duoc.mpazpro.data.local.AppDatabase
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.mpazpro.data.local.enums.Asignatura
 import cl.duoc.mpazpro.ui.components.AppScaffold
 import cl.duoc.mpazpro.ui.theme.colorTema
@@ -20,39 +20,45 @@ import cl.duoc.mpazpro.ui.theme.emoji
 
 @Composable
 fun EstudianteHomeScreen(
-    db: AppDatabase,
-    usuarioId: Int,   // se usará más adelante para mostrar el avance
     onUnidadClick: (Asignatura, String) -> Unit,
     onLogout: () -> Unit
 ) {
-    var unidades by remember { mutableStateOf<List<Pair<Asignatura, String>>>(emptyList()) }
-    var cargando by remember { mutableStateOf(true) }
+    val vm: EstudianteHomeViewModel = viewModel()
 
-    LaunchedEffect(Unit) {
-        unidades = db.objetivoDao().asignadosA(usuarioId)
-            .map { it.asignatura to it.unidad }
-            .distinct()
-        cargando = false
-    }
+    // Se ejecuta cada vez que la pantalla vuelve a mostrarse
+    LaunchedEffect(Unit) { vm.cargar() }
 
     AppScaffold(titulo = "Mis asignaturas", onLogout = onLogout) { padding ->
         when {
-            cargando -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+            vm.cargando -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 CircularProgressIndicator()
             }
-            unidades.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+
+            vm.error != null -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(vm.error ?: "", color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { vm.cargar() }) { Text("Reintentar") }
+            }
+
+            vm.unidades.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 Text("Tu docente aún no ha asignado contenidos")
             }
+
             else -> LazyColumn(
                 modifier = Modifier.padding(padding),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(unidades) { (asignatura, unidad) ->
+                items(vm.unidades) { item ->
+                    val asignatura = item.asignatura
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onUnidadClick(asignatura, unidad) },
+                            .clickable { onUnidadClick(asignatura, item.unidad) },
                         colors = CardDefaults.cardColors(containerColor = asignatura.colorTema)
                     ) {
                         Row(
@@ -66,12 +72,12 @@ fun EstudianteHomeScreen(
                                     asignatura.nombre,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = asignatura.colorTexto          // ← cambio 1
+                                    color = asignatura.colorTexto
                                 )
                                 Text(
-                                    unidad,
+                                    item.unidad,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = asignatura.colorTexto.copy(alpha = 0.9f)   // ← cambio 2
+                                    color = asignatura.colorTexto.copy(alpha = 0.9f)
                                 )
                             }
                         }

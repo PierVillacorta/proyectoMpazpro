@@ -12,21 +12,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Usuario
+import cl.duoc.mpazpro.data.remote.dto.UsuarioDto
+
 
 @Composable
 fun LoginScreen(
-    db: AppDatabase,
-    onLoginExitoso: (Usuario) -> Unit,
+    onLoginExitoso: (UsuarioDto) -> Unit,
     onRegistro: () -> Unit = {},
     onOlvido: () -> Unit = {}
 ) {
-    val vm: LoginViewModel = viewModel(
-        factory = viewModelFactory { initializer { LoginViewModel(db) } }
-    )
+    val vm: LoginViewModel = viewModel()
 
     Column(
         modifier = Modifier

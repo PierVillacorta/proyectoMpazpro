@@ -1,35 +1,44 @@
 package cl.duoc.mpazpro.ui.navigation
 
-import androidx.compose.runtime.Composable
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Rol
-import cl.duoc.mpazpro.ui.docente.DocenteHomeScreen
-import cl.duoc.mpazpro.ui.estudiante.EstudianteHomeScreen
-import cl.duoc.mpazpro.ui.estudiante.PruebaScreen
-import cl.duoc.mpazpro.ui.estudiante.ResultadoScreen
-import cl.duoc.mpazpro.ui.estudiante.UnidadScreen
-import cl.duoc.mpazpro.ui.login.LoginScreen
-import cl.duoc.mpazpro.ui.utp.UtpHomeScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import cl.duoc.mpazpro.ui.login.RegistroScreen
+import androidx.compose.runtime.*
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import cl.duoc.mpazpro.data.local.AppDatabase
+import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.remote.Sesion
+import cl.duoc.mpazpro.ui.docente.DocenteHomeScreen
+import cl.duoc.mpazpro.ui.estudiante.*
 import cl.duoc.mpazpro.ui.formularios.FormularioFuturoScreen
-import cl.duoc.mpazpro.ui.estudiante.ActividadesScreen
+import cl.duoc.mpazpro.ui.login.LoginScreen
+import cl.duoc.mpazpro.ui.login.RegistroScreen
+import cl.duoc.mpazpro.ui.utp.UtpHomeScreen
+
 @Composable
 fun AppNavHost(db: AppDatabase) {
     val navController = rememberNavController()
 
-    val cerrarSesion = {
-        navController.navigate(Rutas.LOGIN) {
-            popUpTo(0) { inclusive = true }   // vacía TODA la pila
+    // ---------- Guardia de navegación ----------
+    val usuario by Sesion.usuario.collectAsState()
+    val entradaActual by navController.currentBackStackEntryAsState()
+    val rutaActual = entradaActual?.destination?.route
+
+    LaunchedEffect(usuario, rutaActual) {
+        val ruta = rutaActual ?: return@LaunchedEffect
+        if (ruta in Rutas.PUBLICAS) return@LaunchedEffect
+
+        val u = usuario
+        if (u == null) {
+            navController.navigate(Rutas.LOGIN) { popUpTo(0) { inclusive = true } }
+        } else if (Rutas.rolRequerido(ruta) != u.rol) {
+            navController.navigate(Rutas.inicioDe(u)) { popUpTo(0) { inclusive = true } }
         }
     }
 
@@ -61,20 +70,12 @@ fun AppNavHost(db: AppDatabase) {
             slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(300)) +
                     fadeOut(tween(300))
         }
-    )
-        // ... tus composable(...) igual que antes
-    {
+    ) {
 
         composable(Rutas.LOGIN) {
             LoginScreen(
-                db = db,
-                onLoginExitoso = { usuario ->
-                    val destino = when (usuario.rol) {
-                        Rol.ESTUDIANTE -> Rutas.estudiante(usuario.id)
-                        Rol.DOCENTE -> Rutas.docente(usuario.id)
-                        Rol.UTP -> Rutas.utp(usuario.id)
-                    }
-                    navController.navigate(destino) {
+                onLoginExitoso = { u ->
+                    navController.navigate(Rutas.inicioDe(u)) {
                         popUpTo(Rutas.LOGIN) { inclusive = true }
                     }
                 },
@@ -84,7 +85,7 @@ fun AppNavHost(db: AppDatabase) {
         }
 
         composable(Rutas.REGISTRO) {
-            RegistroScreen(db = db, onBack = { navController.popBackStack() })
+            RegistroScreen(onBack = { navController.popBackStack() })
         }
 
         composable(
@@ -101,14 +102,13 @@ fun AppNavHost(db: AppDatabase) {
         composable(Rutas.ESTUDIANTE, arguments = argUsuario) { entry ->
             val usuarioId = entry.arguments!!.getInt("usuarioId")
             EstudianteHomeScreen(
-                db = db,
-                usuarioId = usuarioId,
                 onUnidadClick = { asignatura, unidad ->
                     navController.navigate(Rutas.unidad(usuarioId, asignatura, unidad))
                 },
-                onLogout = { cerrarSesion() }
+                onLogout = { Sesion.cerrar() }
             )
         }
+
         composable(Rutas.ACTIVIDADES, arguments = argUnidad) { entry ->
             val args = entry.arguments!!
             ActividadesScreen(
@@ -171,12 +171,12 @@ fun AppNavHost(db: AppDatabase) {
             )
         }
 
-        // ---------- DOCENTE Y UTP (provisorias) ----------
+        // ---------- DOCENTE Y UTP (se migran en 8C y 8D) ----------
         composable(Rutas.DOCENTE, arguments = argUsuario) { entry ->
             DocenteHomeScreen(
                 db = db,
                 usuarioId = entry.arguments!!.getInt("usuarioId"),
-                onLogout = { cerrarSesion() },
+                onLogout = { Sesion.cerrar() },
                 onFormulario = { tipo -> navController.navigate(Rutas.formulario(tipo)) }
             )
         }
@@ -184,7 +184,7 @@ fun AppNavHost(db: AppDatabase) {
             UtpHomeScreen(
                 db = db,
                 usuarioId = entry.arguments!!.getInt("usuarioId"),
-                onLogout = { cerrarSesion() },
+                onLogout = { Sesion.cerrar() },
                 onFormulario = { tipo -> navController.navigate(Rutas.formulario(tipo)) }
             )
         }

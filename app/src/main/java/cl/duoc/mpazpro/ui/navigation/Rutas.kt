@@ -2,6 +2,8 @@ package cl.duoc.mpazpro.ui.navigation
 
 import android.net.Uri
 import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.local.enums.Rol
+import cl.duoc.mpazpro.data.remote.dto.UsuarioDto
 
 object Rutas {
     const val LOGIN = "login"
@@ -17,6 +19,21 @@ object Rutas {
     const val FORMULARIO = "formulario/{tipo}"
 
     const val ACTIVIDADES = "actividades/{usuarioId}/{asignatura}/{unidad}"
+
+    val PUBLICAS = setOf(LOGIN, REGISTRO, FORMULARIO)
+
+    fun rolRequerido(ruta: String): Rol? = when (ruta) {
+        ESTUDIANTE, UNIDAD, ACTIVIDADES, PRUEBA, RESULTADO -> Rol.ESTUDIANTE
+        DOCENTE -> Rol.DOCENTE
+        UTP -> Rol.UTP
+        else -> null
+    }
+
+    fun inicioDe(usuario: UsuarioDto): String = when (usuario.rol) {
+        Rol.ESTUDIANTE -> estudiante(usuario.id)
+        Rol.DOCENTE -> docente(usuario.id)
+        Rol.UTP -> utp(usuario.id)
+    }
 
     fun actividades(usuarioId: Int, asignatura: Asignatura, unidad: String) =
         "actividades/$usuarioId/${asignatura.name}/${Uri.encode(unidad)}"

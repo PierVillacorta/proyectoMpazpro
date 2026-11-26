@@ -5,16 +5,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Usuario
-import cl.duoc.mpazpro.data.local.enums.Rol
+import cl.duoc.mpazpro.data.remote.ApiResult
+import cl.duoc.mpazpro.data.repository.AuthRepository
 import kotlinx.coroutines.launch
 
-class RegistroViewModel(private val db: AppDatabase) : ViewModel() {
+class RegistroViewModel(private val repo: AuthRepository = AuthRepository()) : ViewModel() {
+
     var nombre by mutableStateOf("")
     var clave by mutableStateOf("")
     var confirmar by mutableStateOf("")
-    var rol by mutableStateOf(Rol.ESTUDIANTE)
     var curso by mutableStateOf("6.º A")
     var error by mutableStateOf<String?>(null)
     var cargando by mutableStateOf(false)
@@ -33,13 +32,9 @@ class RegistroViewModel(private val db: AppDatabase) : ViewModel() {
 
         viewModelScope.launch {
             cargando = true
-            if (db.usuarioDao().existeNombre(n) > 0) {
-                error = "Ese usuario ya existe"
-            } else {
-                db.usuarioDao().insertar(
-                    Usuario(nombre = n, clave = clave, rol = rol, curso = curso)
-                )
-                onExito()
+            when (val resultado = repo.registrar(n, clave, curso)) {
+                is ApiResult.Exito -> onExito()
+                is ApiResult.Fallo -> error = resultado.mensaje
             }
             cargando = false
         }

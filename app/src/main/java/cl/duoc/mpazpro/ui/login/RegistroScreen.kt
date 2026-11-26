@@ -11,17 +11,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.AppDatabase
 import cl.duoc.mpazpro.data.local.enums.Rol
 import cl.duoc.mpazpro.ui.components.AppScaffold
 
 @Composable
-fun RegistroScreen(db: AppDatabase, onBack: () -> Unit) {
-    val vm: RegistroViewModel = viewModel(
-        factory = viewModelFactory { initializer { RegistroViewModel(db) } }
-    )
+fun RegistroScreen(onBack: () -> Unit) {
+    val vm: RegistroViewModel = viewModel()
     var creada by remember { mutableStateOf(false) }
 
     AppScaffold(titulo = "Crear cuenta", onBack = onBack) { padding ->
@@ -61,18 +56,6 @@ fun RegistroScreen(db: AppDatabase, onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth()
             )
-
-            Text("Perfil", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Rol.ESTUDIANTE to "Estudiante", Rol.DOCENTE to "Docente")
-                    .forEach { (r, etiqueta) ->
-                        FilterChip(
-                            selected = vm.rol == r,
-                            onClick = { vm.rol = r },
-                            label = { Text(etiqueta) }
-                        )
-                    }
-            }
 
             Text("Curso", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
