@@ -24,7 +24,9 @@ import cl.duoc.mpazpro.ui.theme.colorTema
 import cl.duoc.mpazpro.ui.theme.colorTexto
 import cl.duoc.mpazpro.ui.theme.emoji
 import kotlinx.coroutines.launch
-
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 @Composable
 private fun ImagenContenido(nombre: String, descripcion: String) {
     val context = LocalContext.current
@@ -79,158 +81,169 @@ private fun BotonAudio(nombre: String) {
 
 @Composable
 fun UnidadScreen(
-    db: AppDatabase,
-    usuarioId: Int,
     asignatura: Asignatura,
     unidad: String,
     onBack: () -> Unit,
     onRendirPrueba: () -> Unit,
-    onActividades: () -> Unit = {}
+    onActividades: () -> Unit
 ) {
-    var temas by remember {
-        mutableStateOf<List<Pair<ObjetivoAprendizaje, List<Contenido>>>>(emptyList())
-    }
-    var usados by remember { mutableIntStateOf(0) }
-    var maximo by remember { mutableIntStateOf(1) }
-    var totalActividades by remember { mutableIntStateOf(0) }
-    var hechas by remember { mutableIntStateOf(0) }
-
+    val vm: UnidadViewModel = viewModel(
+        factory = viewModelFactory { initializer { UnidadViewModel(asignatura, unidad) } }
+    )
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        temas = db.objetivoDao().asignadosAPorUnidad(usuarioId, asignatura, unidad)
-            .map { oa -> oa to db.contenidoDao().porOa(oa.id) }
-        usados = db.respuestaDao().intentosUsados(usuarioId, asignatura, unidad)
-        maximo = db.configPruebaDao().obtener(asignatura, unidad)?.maxIntentos ?: 1
-
-        val visibles = db.actividadDao().visibles(usuarioId, asignatura, unidad)
-        val hechasIds = db.actividadDao().progresoDe(usuarioId).map { it.actividadId }.toSet()
-        totalActividades = visibles.size
-        hechas = visibles.count { it.id in hechasIds }
-    }
-
-    // Avance = actividades realizadas + prueba final (si ya la rindió)
-    val pasos = totalActividades + 1
-    val completados = hechas + if (usados > 0) 1 else 0
-    val fraccion = completados.toFloat() / pasos
-    val estado = when {
-        completados == 0 -> "Sin iniciar"
-        completados == pasos -> "Completado"
-        else -> "En progreso"
-    }
+    // Se recarga cada vez que la pantalla vuelve a mostrarse (por ejemplo, tras una prueba)
+    LaunchedEffect(Unit) { vm.cargar() }
 
     AppScaffold(
         titulo = "${asignatura.nombre} · $unidad",
         onBack = onBack,
         snackbarHostState = snackbar
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 1) Encabezado de color
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = asignatura.colorTema)
+        val d = vm.detalle
+
+        when {
+            vm.cargando -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            d == null -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(vm.error ?: "No se pudo cargar la unidad", color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { vm.cargar() }) { Text("Reintentar") }
+            }
+
+            else -> {
+                val maxActividad = d.maxIntentosActividad
+                val totalActividades = d.actividades.size
+                val hechas = d.actividades.count { it.completada || it.intentosUsados >= maxActividad }
+                val usados = d.intentosPrueba
+                val maximo = d.maxIntentosPrueba
+
+                // Avance = actividades realizadas + prueba final (si ya la rindió)
+                val pasos = totalActividades + 1
+                val completados = hechas + if (usados > 0) 1 else 0
+                val fraccion = completados.toFloat() / pasos
+                val estado = when {
+                    completados == 0 -> "Sin iniciar"
+                    completados == pasos -> "Completado"
+                    else -> "En progreso"
+                }
+
+                LazyColumn(
+                    modifier = Modifier.padding(padding),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(asignatura.emoji, fontSize = 36.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                asignatura.nombre,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = asignatura.colorTexto
-                            )
-                            Text(unidad, color = asignatura.colorTexto.copy(alpha = 0.9f))
-                        }
-                    }
-                }
-            }
-
-            // 2) Mi avance
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("📈 Mi avance", style = MaterialTheme.typography.titleMedium)
-                        Text("Estado: $estado")
-                        LinearProgressIndicator(
-                            progress = { fraccion },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text(
-                            "$completados de $pasos pasos (actividades + prueba final)",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-
-            // 3) Contenidos
-            items(temas) { (oa, contenidos) ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "🎯 ${oa.codigo}: ${oa.descripcion}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        if (oa.eje.isNotBlank()) {
-                            Text("Eje: ${oa.eje} · ${oa.nivel}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (oa.textoEscolar.isNotBlank()) {
-                            Text("Referencia: ${oa.textoEscolar}", style = MaterialTheme.typography.bodySmall)
-                        }
-                        contenidos.forEach { c ->
-                            Text(c.titulo, fontWeight = FontWeight.Bold)
-                            c.imagen?.let { ImagenContenido(it, c.titulo) }
-                            Text(c.explicacion)
-                            Text("Ejemplo: ${c.ejemplo}", style = MaterialTheme.typography.bodySmall)
-                            c.audio?.let { BotonAudio(it) }
-                            Text(
-                                "Origen del material: ${c.origen.etiqueta}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 4) Actividades y desafíos
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("📝 Actividades y desafíos", style = MaterialTheme.typography.titleMedium)
-                        Text("Realizadas: $hechas de $totalActividades")
-                        OutlinedButton(onClick = onActividades, modifier = Modifier.fillMaxWidth()) {
-                            Text("Ir a las actividades")
-                        }
-                    }
-                }
-            }
-
-            // 5) Prueba final
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("🏆 Prueba final", style = MaterialTheme.typography.titleMedium)
-                        Text("Intentos usados: $usados de $maximo")
-                        Button(
-                            onClick = {
-                                if (usados < maximo) {
-                                    onRendirPrueba()
-                                } else {
-                                    scope.launch {
-                                        snackbar.showSnackbar("Ya usaste todos tus intentos")
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                    // 1) Encabezado de color
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = asignatura.colorTema)
                         ) {
-                            Text("Rendir prueba")
+                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(asignatura.emoji, fontSize = 36.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        asignatura.nombre,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = asignatura.colorTexto
+                                    )
+                                    Text(unidad, color = asignatura.colorTexto.copy(alpha = 0.9f))
+                                }
+                            }
+                        }
+                    }
+
+                    // 2) Mi avance
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("📈 Mi avance", style = MaterialTheme.typography.titleMedium)
+                                Text("Estado: $estado")
+                                LinearProgressIndicator(
+                                    progress = { fraccion },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text(
+                                    "$completados de $pasos pasos (actividades + prueba final)",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+
+                    // 3) Contenidos
+                    items(d.objetivos) { item ->
+                        val oa = item.objetivo
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "🎯 ${oa.codigo}: ${oa.descripcion}",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                if (oa.eje.isNotBlank()) {
+                                    Text("Eje: ${oa.eje} · ${oa.nivel}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (oa.textoEscolar.isNotBlank()) {
+                                    Text("Referencia: ${oa.textoEscolar}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                item.contenidos.forEach { c ->
+                                    Text(c.titulo, fontWeight = FontWeight.Bold)
+                                    c.imagen?.let { ImagenContenido(it, c.titulo) }
+                                    Text(c.explicacion)
+                                    Text("Ejemplo: ${c.ejemplo}", style = MaterialTheme.typography.bodySmall)
+                                    c.audio?.let { BotonAudio(it) }
+                                    Text(
+                                        "Origen del material: ${c.origen.etiqueta}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 4) Actividades y desafíos
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("📝 Actividades y desafíos", style = MaterialTheme.typography.titleMedium)
+                                Text("Realizadas: $hechas de $totalActividades")
+                                OutlinedButton(onClick = onActividades, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Ir a las actividades")
+                                }
+                            }
+                        }
+                    }
+
+                    // 5) Prueba final
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("🏆 Prueba final", style = MaterialTheme.typography.titleMedium)
+                                Text("Intentos usados: $usados de $maximo")
+                                Button(
+                                    onClick = {
+                                        if (usados < maximo) {
+                                            onRendirPrueba()
+                                        } else {
+                                            scope.launch {
+                                                snackbar.showSnackbar("Ya usaste todos tus intentos")
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Rendir prueba")
+                                }
+                            }
                         }
                     }
                 }

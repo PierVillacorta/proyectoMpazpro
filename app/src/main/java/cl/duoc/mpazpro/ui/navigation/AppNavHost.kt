@@ -112,8 +112,6 @@ fun AppNavHost(db: AppDatabase) {
         composable(Rutas.ACTIVIDADES, arguments = argUnidad) { entry ->
             val args = entry.arguments!!
             ActividadesScreen(
-                db = db,
-                usuarioId = args.getInt("usuarioId"),
                 asignatura = Asignatura.valueOf(args.getString("asignatura")!!),
                 unidad = args.getString("unidad")!!,
                 onBack = { navController.popBackStack() }
@@ -126,8 +124,6 @@ fun AppNavHost(db: AppDatabase) {
             val asignatura = Asignatura.valueOf(args.getString("asignatura")!!)
             val unidad = args.getString("unidad")!!
             UnidadScreen(
-                db = db,
-                usuarioId = usuarioId,
                 asignatura = asignatura,
                 unidad = unidad,
                 onBack = { navController.popBackStack() },
@@ -146,8 +142,6 @@ fun AppNavHost(db: AppDatabase) {
             val asignatura = Asignatura.valueOf(args.getString("asignatura")!!)
             val unidad = args.getString("unidad")!!
             PruebaScreen(
-                db = db,
-                usuarioId = usuarioId,
                 asignatura = asignatura,
                 unidad = unidad,
                 onBack = { navController.popBackStack() },
@@ -162,8 +156,6 @@ fun AppNavHost(db: AppDatabase) {
         composable(Rutas.RESULTADO, arguments = argResultado) { entry ->
             val args = entry.arguments!!
             ResultadoScreen(
-                db = db,
-                usuarioId = args.getInt("usuarioId"),
                 asignatura = Asignatura.valueOf(args.getString("asignatura")!!),
                 unidad = args.getString("unidad")!!,
                 intento = args.getInt("intento"),

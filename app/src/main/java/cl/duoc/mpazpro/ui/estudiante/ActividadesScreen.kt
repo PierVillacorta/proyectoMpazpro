@@ -15,13 +15,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Actividad
 import cl.duoc.mpazpro.data.local.enums.Asignatura
 import cl.duoc.mpazpro.data.local.enums.Opcion
+import cl.duoc.mpazpro.data.remote.dto.ActividadEstudianteDto
 import cl.duoc.mpazpro.ui.components.AppScaffold
 
-private fun textoDe(a: Actividad, op: Opcion) = when (op) {
+private fun textoDe(a: ActividadEstudianteDto, op: Opcion) = when (op) {
     Opcion.A -> a.opcionA
     Opcion.B -> a.opcionB
     Opcion.C -> a.opcionC
@@ -30,16 +29,12 @@ private fun textoDe(a: Actividad, op: Opcion) = when (op) {
 
 @Composable
 fun ActividadesScreen(
-    db: AppDatabase,
-    usuarioId: Int,
     asignatura: Asignatura,
     unidad: String,
     onBack: () -> Unit
 ) {
     val vm: ActividadesViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { ActividadesViewModel(db, usuarioId, asignatura, unidad) }
-        }
+        factory = viewModelFactory { initializer { ActividadesViewModel(asignatura, unidad) } }
     )
     val snackbar = remember { SnackbarHostState() }
 
@@ -60,13 +55,22 @@ fun ActividadesScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (vm.cargado && vm.actividades.isEmpty()) {
+            if (vm.error != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(vm.error ?: "", color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { vm.cargar() }) { Text("Reintentar") }
+                    }
+                }
+            } else if (vm.cargado && vm.actividades.isEmpty()) {
                 item { Text("Aún no hay actividades disponibles para esta unidad.") }
             }
 
-            items(vm.actividades) { a ->
-                val registro = vm.progreso[a.id]
+            items(vm.actividades, key = { it.id }) { a ->
                 val elegida = vm.elegidas[a.id]
+                val agotada = !a.completada && a.intentosUsados >= vm.maxIntentos
+                val bloqueada = a.completada || agotada
+                val resultado = vm.resultados[a.id]
 
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -78,11 +82,19 @@ fun ActividadesScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                if (registro != null) "✅ Realizada" else "⏳ Pendiente",
+                                when {
+                                    a.completada -> "✅ Completada"
+                                    agotada -> "❌ Sin intentos"
+                                    else -> "⏳ Pendiente"
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Text(a.enunciado)
+                        Text(
+                            "Intentos: ${a.intentosUsados} de ${vm.maxIntentos}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
 
                         Opcion.entries.forEach { op ->
                             Row(
@@ -90,12 +102,13 @@ fun ActividadesScreen(
                                     .fillMaxWidth()
                                     .selectable(
                                         selected = elegida == op,
+                                        enabled = !bloqueada,
                                         onClick = { vm.elegir(a.id, op) },
                                         role = Role.RadioButton
                                     ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RadioButton(selected = elegida == op, onClick = null)
+                                RadioButton(selected = elegida == op, onClick = null, enabled = !bloqueada)
                                 Spacer(Modifier.width(8.dp))
                                 Text("${op.name}) ${textoDe(a, op)}")
                             }
@@ -103,19 +116,32 @@ fun ActividadesScreen(
 
                         Button(
                             onClick = { vm.comprobar(a) },
-                            enabled = elegida != null,
+                            enabled = elegida != null && !bloqueada && vm.enviandoId == null,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Comprobar") }
+                        ) { Text(if (vm.enviandoId == a.id) "Comprobando..." else "Comprobar") }
 
-                        if (registro != null && registro.opcionElegida == elegida) {
-                            if (registro.esCorrecta) {
-                                Text("🎉 ¡Correcto!", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
-                            } else {
-                                Text(
-                                    "Casi. La respuesta correcta es ${a.correcta.name}) ${textoDe(a, a.correcta)}",
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                        when {
+                            a.completada -> Text(
+                                "🎉 ¡Correcto!",
+                                color = Color(0xFF2E7D32),
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            resultado != null && resultado.opcionCorrecta != null -> Text(
+                                "Sin intentos. La respuesta correcta es " +
+                                        "${resultado.opcionCorrecta.name}) ${textoDe(a, resultado.opcionCorrecta)}",
+                                color = MaterialTheme.colorScheme.error
+                            )
+
+                            resultado != null -> Text(
+                                "Casi. Inténtalo de nuevo (te quedan ${resultado.intentosRestantes} intentos).",
+                                color = MaterialTheme.colorScheme.error
+                            )
+
+                            agotada -> Text(
+                                "Ya usaste todos los intentos de esta actividad.",
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }

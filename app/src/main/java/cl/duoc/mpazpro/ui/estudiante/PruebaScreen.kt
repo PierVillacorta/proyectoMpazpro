@@ -22,24 +22,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.AppDatabase
 import cl.duoc.mpazpro.data.local.enums.Asignatura
 import cl.duoc.mpazpro.data.local.enums.Opcion
 import cl.duoc.mpazpro.ui.components.AppScaffold
 
 @Composable
 fun PruebaScreen(
-    db: AppDatabase,
-    usuarioId: Int,
     asignatura: Asignatura,
     unidad: String,
     onBack: () -> Unit,
     onTerminada: (Int) -> Unit
 ) {
     val vm: PruebaViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PruebaViewModel(db, usuarioId, asignatura, unidad) }
-        }
+        factory = viewModelFactory { initializer { PruebaViewModel(asignatura, unidad) } }
     )
 
     AppScaffold(titulo = "Prueba final", onBack = onBack) { padding ->
@@ -49,9 +44,15 @@ fun PruebaScreen(
                 .padding(16.dp)
         ) {
             when {
-                vm.bloqueada -> Text("Ya usaste todos tus intentos para esta prueba.")
+                vm.cargando -> CircularProgressIndicator()
 
-                vm.preguntas.isEmpty() -> CircularProgressIndicator()
+                vm.error != null -> {
+                    Text(vm.error ?: "", color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = onBack) { Text("Volver") }
+                }
+
+                vm.preguntas.isEmpty() -> Text("Esta prueba aún no tiene preguntas.")
 
                 else -> {
                     val total = vm.preguntas.size
@@ -110,13 +111,24 @@ fun PruebaScreen(
                                 }
                             }
 
+                            vm.errorEnvio?.let {
+                                Spacer(Modifier.height(8.dp))
+                                Text(it, color = MaterialTheme.colorScheme.error)
+                            }
+
                             Spacer(Modifier.height(24.dp))
                             Button(
                                 onClick = { vm.avanzar(onTerminada) },
                                 enabled = vm.elegida != null && !vm.guardando,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (indice == vm.preguntas.lastIndex) "Finalizar" else "Siguiente")
+                                Text(
+                                    when {
+                                        vm.guardando -> "Enviando..."
+                                        indice == vm.preguntas.lastIndex -> "Finalizar"
+                                        else -> "Siguiente"
+                                    }
+                                )
                             }
                         }
                     }
