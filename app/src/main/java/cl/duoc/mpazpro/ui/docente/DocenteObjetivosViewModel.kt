@@ -5,64 +5,70 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Asignacion
-import cl.duoc.mpazpro.data.local.entity.ConfigPrueba
-import cl.duoc.mpazpro.data.local.entity.ObjetivoAprendizaje
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.remote.ApiResult
+import cl.duoc.mpazpro.data.remote.dto.UnidadDocenteDto
+import cl.duoc.mpazpro.data.repository.DocenteRepository
 import kotlinx.coroutines.launch
 
-data class UnidadUi(
-    val asignatura: Asignatura,
-    val unidad: String,
-    val objetivos: List<ObjetivoAprendizaje>,
-    val maxIntentos: Int
-)
-
 class DocenteObjetivosViewModel(
-    private val db: AppDatabase,
-    private val usuarioId: Int
+    private val repo: DocenteRepository = DocenteRepository()
 ) : ViewModel() {
 
-    var unidades by mutableStateOf<List<UnidadUi>>(emptyList())
+    var unidades by mutableStateOf<List<UnidadDocenteDto>>(emptyList())
         private set
-    var asignados by mutableStateOf<Set<Int>>(emptySet())
+    var cargando by mutableStateOf(true)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    /** Error de una acción puntual (asignar, cambiar intentos); no reemplaza la lista. */
+    var errorAccion by mutableStateOf<String?>(null)
         private set
 
-    private var curso = ""
-
-    init {
+    fun cargar() {
         viewModelScope.launch {
-            curso = db.usuarioDao().porId(usuarioId)?.curso ?: ""
-            asignados = db.asignacionDao().idsAsignados(curso).toSet()
-            unidades = db.objetivoDao().disponibles()
-                .groupBy { it.asignatura to it.unidad }
-                .map { (clave, objetivos) ->
-                    val (asignatura, unidad) = clave
-                    val max = db.configPruebaDao().obtener(asignatura, unidad)?.maxIntentos ?: 1
-                    UnidadUi(asignatura, unidad, objetivos, max)
+            if (unidades.isEmpty()) cargando = true
+            error = null
+            when (val r = repo.objetivos()) {
+                is ApiResult.Exito -> unidades = r.datos
+                is ApiResult.Fallo -> {
+                    unidades = emptyList()
+                    error = r.mensaje
                 }
+            }
+            cargando = false
         }
     }
 
-    fun alternarAsignacion(oaId: Int) {
+    fun alternarAsignacion(oaId: Int, asignado: Boolean) {
         viewModelScope.launch {
-            if (oaId in asignados) {
-                db.asignacionDao().quitar(oaId, curso)
-                asignados = asignados - oaId
-            } else {
-                db.asignacionDao().asignar(Asignacion(oaId, curso))
-                asignados = asignados + oaId
+            errorAccion = null
+            when (val r = repo.asignarObjetivo(oaId, asignado)) {
+                is ApiResult.Exito -> unidades = unidades.map { u ->
+                    u.copy(objetivos = u.objetivos.map {
+                        if (it.objetivo.id == oaId) it.copy(asignado = r.datos.asignado) else it
+                    })
+                }
+                is ApiResult.Fallo -> errorAccion = r.mensaje
             }
         }
     }
 
-    fun cambiarIntentos(u: UnidadUi, nuevo: Int) {
-        val valor = nuevo.coerceIn(1, 5)
+    fun cambiarIntentos(u: UnidadDocenteDto, prueba: Int, actividad: Int) {
+        val p = prueba.coerceIn(1, 5)
+        val a = actividad.coerceIn(1, 5)
+        if (p == u.maxIntentosPrueba && a == u.maxIntentosActividad) return
         viewModelScope.launch {
-            db.configPruebaDao().guardar(ConfigPrueba(u.asignatura, u.unidad, valor))
-            unidades = unidades.map {
-                if (it.asignatura == u.asignatura && it.unidad == u.unidad) it.copy(maxIntentos = valor) else it
+            errorAccion = null
+            when (val r = repo.guardarIntentos(u.asignatura, u.unidad, p, a)) {
+                is ApiResult.Exito -> unidades = unidades.map {
+                    if (it.asignatura == u.asignatura && it.unidad == u.unidad)
+                        it.copy(
+                            maxIntentosPrueba = r.datos.maxIntentosPrueba,
+                            maxIntentosActividad = r.datos.maxIntentosActividad
+                        )
+                    else it
+                }
+                is ApiResult.Fallo -> errorAccion = r.mensaje
             }
         }
     }

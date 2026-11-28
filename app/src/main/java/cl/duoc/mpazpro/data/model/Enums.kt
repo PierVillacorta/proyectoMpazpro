@@ -1,4 +1,4 @@
-package cl.duoc.mpazpro.data.local.enums
+package cl.duoc.mpazpro.data.model
 
 enum class Rol { UTP, DOCENTE, ESTUDIANTE }
 

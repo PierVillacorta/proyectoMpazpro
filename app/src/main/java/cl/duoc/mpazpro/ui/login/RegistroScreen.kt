@@ -11,7 +11,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.duoc.mpazpro.data.local.enums.Rol
+import cl.duoc.mpazpro.data.model.Rol
 import cl.duoc.mpazpro.ui.components.AppScaffold
 
 @Composable

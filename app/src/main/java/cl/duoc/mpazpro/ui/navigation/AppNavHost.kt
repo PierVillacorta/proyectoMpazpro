@@ -11,9 +11,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.model.Asignatura
 import cl.duoc.mpazpro.data.remote.Sesion
+import cl.duoc.mpazpro.ui.docente.CrearObjetivoScreen
 import cl.duoc.mpazpro.ui.docente.DocenteHomeScreen
 import cl.duoc.mpazpro.ui.estudiante.*
 import cl.duoc.mpazpro.ui.formularios.FormularioFuturoScreen
@@ -22,7 +22,7 @@ import cl.duoc.mpazpro.ui.login.RegistroScreen
 import cl.duoc.mpazpro.ui.utp.UtpHomeScreen
 
 @Composable
-fun AppNavHost(db: AppDatabase) {
+fun AppNavHost() {
     val navController = rememberNavController()
 
     // ---------- Guardia de navegación ----------
@@ -163,22 +163,20 @@ fun AppNavHost(db: AppDatabase) {
             )
         }
 
-        // ---------- DOCENTE Y UTP (se migran en 8C y 8D) ----------
+        // ---------- DOCENTE ----------
         composable(Rutas.DOCENTE, arguments = argUsuario) { entry ->
+            val usuarioId = entry.arguments!!.getInt("usuarioId")
             DocenteHomeScreen(
-                db = db,
-                usuarioId = entry.arguments!!.getInt("usuarioId"),
                 onLogout = { Sesion.cerrar() },
-                onFormulario = { tipo -> navController.navigate(Rutas.formulario(tipo)) }
+                onCrearObjetivo = { navController.navigate(Rutas.crearObjetivo(usuarioId)) }
             )
         }
-        composable(Rutas.UTP, arguments = argUsuario) { entry ->
-            UtpHomeScreen(
-                db = db,
-                usuarioId = entry.arguments!!.getInt("usuarioId"),
-                onLogout = { Sesion.cerrar() },
-                onFormulario = { tipo -> navController.navigate(Rutas.formulario(tipo)) }
-            )
+        composable(Rutas.CREAR_OBJETIVO, arguments = argUsuario) {
+            CrearObjetivoScreen(onBack = { navController.popBackStack() })
+        }
+        // ---------- UTP ----------
+        composable(Rutas.UTP, arguments = argUsuario) {
+            UtpHomeScreen(onLogout = { Sesion.cerrar() })
         }
     }
 }

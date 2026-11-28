@@ -5,42 +5,49 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Contenido
-import cl.duoc.mpazpro.data.local.entity.ObjetivoAprendizaje
-import cl.duoc.mpazpro.data.local.entity.Pregunta
-import cl.duoc.mpazpro.data.local.enums.EstadoContenido
+import cl.duoc.mpazpro.data.model.EstadoContenido
+import cl.duoc.mpazpro.data.remote.ApiResult
+import cl.duoc.mpazpro.data.remote.dto.RevisionDto
+import cl.duoc.mpazpro.data.repository.UtpRepository
 import kotlinx.coroutines.launch
 
-data class RevisionUi(
-    val oa: ObjetivoAprendizaje,
-    val contenidos: List<Contenido>,
-    val preguntas: List<Pregunta>
-)
+class UtpViewModel(
+    private val repo: UtpRepository = UtpRepository()
+) : ViewModel() {
 
-class UtpViewModel(private val db: AppDatabase) : ViewModel() {
-
-    var items by mutableStateOf<List<RevisionUi>>(emptyList())
+    var items by mutableStateOf<List<RevisionDto>>(emptyList())
+        private set
+    var cargando by mutableStateOf(true)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    /** Error de una acción (p. ej. "solo se puede autorizar una unidad por asignatura"). */
+    var errorAccion by mutableStateOf<String?>(null)
         private set
 
-    init {
-        viewModelScope.launch { recargar() }
-    }
-
-    private suspend fun recargar() {
-        items = db.objetivoDao().todos().map { oa ->
-            RevisionUi(
-                oa = oa,
-                contenidos = db.contenidoDao().porOa(oa.id),
-                preguntas = db.preguntaDao().porOa(oa.id)
-            )
+    fun cargar() {
+        viewModelScope.launch {
+            if (items.isEmpty()) cargando = true
+            error = null
+            when (val r = repo.objetivos()) {
+                is ApiResult.Exito -> items = r.datos
+                is ApiResult.Fallo -> {
+                    items = emptyList()
+                    error = r.mensaje
+                }
+            }
+            cargando = false
         }
     }
 
     fun cambiarEstado(oaId: Int, estado: EstadoContenido) {
         viewModelScope.launch {
-            db.objetivoDao().cambiarEstado(oaId, estado)
-            recargar()
+            errorAccion = null
+            when (val r = repo.cambiarEstado(oaId, estado)) {
+                // Autorizar puede cambiar el estado de otros objetivos; se recarga la lista completa.
+                is ApiResult.Exito -> cargar()
+                is ApiResult.Fallo -> errorAccion = r.mensaje
+            }
         }
     }
 }

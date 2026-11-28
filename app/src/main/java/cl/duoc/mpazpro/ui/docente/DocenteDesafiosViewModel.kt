@@ -5,44 +5,59 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Actividad
-import cl.duoc.mpazpro.data.local.entity.AsignacionDesafio
-import cl.duoc.mpazpro.data.local.entity.ObjetivoAprendizaje
+import cl.duoc.mpazpro.data.remote.ApiResult
+import cl.duoc.mpazpro.data.remote.dto.DesafioDocenteDto
+import cl.duoc.mpazpro.data.remote.dto.ObjetivoDto
+import cl.duoc.mpazpro.data.repository.DocenteRepository
 import kotlinx.coroutines.launch
 
-data class DesafioUi(val actividad: Actividad, val oa: ObjetivoAprendizaje)
+data class DesafioUi(val desafio: DesafioDocenteDto, val objetivo: ObjetivoDto?)
 
 class DocenteDesafiosViewModel(
-    private val db: AppDatabase,
-    private val usuarioId: Int
+    private val repo: DocenteRepository = DocenteRepository()
 ) : ViewModel() {
 
     var desafios by mutableStateOf<List<DesafioUi>>(emptyList())
         private set
-    var asignados by mutableStateOf<Set<Int>>(emptySet())
+    var cargando by mutableStateOf(true)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var errorAccion by mutableStateOf<String?>(null)
         private set
 
-    private var curso = ""
-
-    init {
+    fun cargar() {
         viewModelScope.launch {
-            curso = db.usuarioDao().porId(usuarioId)?.curso ?: ""
-            asignados = db.actividadDao().desafiosAsignados(curso).toSet()
-            val oas = db.objetivoDao().disponibles().associateBy { it.id }
-            desafios = db.actividadDao().desafios()
-                .mapNotNull { a -> oas[a.oaId]?.let { DesafioUi(a, it) } }
+            if (desafios.isEmpty()) cargando = true
+            error = null
+            when (val r = repo.desafios()) {
+                is ApiResult.Exito -> {
+                    // El desafío solo trae el id del OA; el detalle sale de la lista de objetivos.
+                    val oas = (repo.objetivos() as? ApiResult.Exito)?.datos
+                        ?.flatMap { it.objetivos }
+                        ?.associate { it.objetivo.id to it.objetivo }
+                        ?: emptyMap()
+                    desafios = r.datos.map { DesafioUi(it, oas[it.actividad.oaId]) }
+                }
+                is ApiResult.Fallo -> {
+                    desafios = emptyList()
+                    error = r.mensaje
+                }
+            }
+            cargando = false
         }
     }
 
-    fun alternar(actividadId: Int) {
+    fun alternar(actividadId: Int, asignado: Boolean) {
         viewModelScope.launch {
-            if (actividadId in asignados) {
-                db.actividadDao().quitarDesafio(actividadId, curso)
-                asignados = asignados - actividadId
-            } else {
-                db.actividadDao().asignarDesafio(AsignacionDesafio(actividadId, curso))
-                asignados = asignados + actividadId
+            errorAccion = null
+            when (val r = repo.asignarDesafio(actividadId, asignado)) {
+                is ApiResult.Exito -> desafios = desafios.map {
+                    if (it.desafio.actividad.id == actividadId)
+                        it.copy(desafio = it.desafio.copy(asignado = r.datos.asignado))
+                    else it
+                }
+                is ApiResult.Fallo -> errorAccion = r.mensaje
             }
         }
     }

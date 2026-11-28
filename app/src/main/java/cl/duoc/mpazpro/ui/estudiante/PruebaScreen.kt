@@ -1,5 +1,4 @@
 package cl.duoc.mpazpro.ui.estudiante
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -22,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Opcion
+import cl.duoc.mpazpro.data.model.Asignatura
+import cl.duoc.mpazpro.data.model.Opcion
 import cl.duoc.mpazpro.ui.components.AppScaffold
 
 @Composable

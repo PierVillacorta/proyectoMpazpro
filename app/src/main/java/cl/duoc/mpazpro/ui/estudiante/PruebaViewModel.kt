@@ -3,8 +3,8 @@ package cl.duoc.mpazpro.ui.estudiante
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Opcion
+import cl.duoc.mpazpro.data.model.Asignatura
+import cl.duoc.mpazpro.data.model.Opcion
 import cl.duoc.mpazpro.data.remote.ApiResult
 import cl.duoc.mpazpro.data.remote.dto.PreguntaEstudianteDto
 import cl.duoc.mpazpro.data.repository.EstudianteRepository

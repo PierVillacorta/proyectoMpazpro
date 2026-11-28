@@ -1,9 +1,14 @@
 package cl.duoc.mpazpro.ui.docente
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,16 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
-import cl.duoc.mpazpro.data.local.AppDatabase
 import cl.duoc.mpazpro.ui.components.AppScaffold
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.material.icons.filled.Star
 
 private const val TAB_OBJETIVOS = "objetivos"
+private const val TAB_MIS_OBJETIVOS = "mis_objetivos"
 private const val TAB_INFORMES = "informes"
-
 private const val TAB_DESAFIOS = "desafios"
 
 private fun irATab(nav: NavHostController, ruta: String) {
@@ -33,10 +33,8 @@ private fun irATab(nav: NavHostController, ruta: String) {
 
 @Composable
 fun DocenteHomeScreen(
-    db: AppDatabase,
-    usuarioId: Int,
     onLogout: () -> Unit,
-    onFormulario: (String) -> Unit = {}
+    onCrearObjetivo: () -> Unit
 ) {
     val tabsNav = rememberNavController()
     val entradaActual by tabsNav.currentBackStackEntryAsState()
@@ -51,7 +49,13 @@ fun DocenteHomeScreen(
                     selected = rutaActual == TAB_OBJETIVOS,
                     onClick = { irATab(tabsNav, TAB_OBJETIVOS) },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Objetivos") }
+                    label = { Text("Asignar") }
+                )
+                NavigationBarItem(
+                    selected = rutaActual == TAB_MIS_OBJETIVOS,
+                    onClick = { irATab(tabsNav, TAB_MIS_OBJETIVOS) },
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    label = { Text("Mis OA") }
                 )
                 NavigationBarItem(
                     selected = rutaActual == TAB_INFORMES,
@@ -75,9 +79,10 @@ fun DocenteHomeScreen(
             enterTransition = { fadeIn(tween(200)) },
             exitTransition = { fadeOut(tween(200)) }
         ) {
-            composable(TAB_OBJETIVOS) { DocenteObjetivosScreen(db, usuarioId, onFormulario) }
-            composable(TAB_INFORMES) { DocenteInformesScreen(db, usuarioId) }
-            composable(TAB_DESAFIOS) { DocenteDesafiosScreen(db, usuarioId) }
+            composable(TAB_OBJETIVOS) { DocenteObjetivosScreen() }
+            composable(TAB_MIS_OBJETIVOS) { DocenteMisObjetivosScreen(onCrear = onCrearObjetivo) }
+            composable(TAB_INFORMES) { DocenteInformesScreen() }
+            composable(TAB_DESAFIOS) { DocenteDesafiosScreen() }
         }
     }
 }

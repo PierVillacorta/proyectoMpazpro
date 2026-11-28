@@ -12,16 +12,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun FormularioFuturoScreen(tipo: String, onBack: () -> Unit) {
-    val (titulo, campos) = when (tipo) {
-        "contenido" -> "Nuevo contenido" to listOf(
-            "Título del contenido", "Explicación", "Ejemplo", "Objetivo de aprendizaje"
-        )
-        "actividad" -> "Nueva actividad" to listOf(
-            "Enunciado", "Alternativa A", "Alternativa B",
-            "Alternativa C", "Alternativa D", "Respuesta correcta (A-D)"
-        )
-        else -> "Recuperar contraseña" to listOf("Nombre de usuario")
-    }
+    // Por ahora solo existe el formulario de recuperar contraseña (pendiente de API).
+    val titulo = "Recuperar contraseña"
+    val campos = listOf("Nombre de usuario")
 
     val valores = remember(tipo) {
         mutableStateListOf<String>().apply { repeat(campos.size) { add("") } }

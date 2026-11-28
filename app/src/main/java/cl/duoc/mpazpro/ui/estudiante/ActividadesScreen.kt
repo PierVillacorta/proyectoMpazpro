@@ -1,5 +1,6 @@
 package cl.duoc.mpazpro.ui.estudiante
 
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Opcion
+import cl.duoc.mpazpro.data.model.Asignatura
+import cl.duoc.mpazpro.data.model.Opcion
 import cl.duoc.mpazpro.data.remote.dto.ActividadEstudianteDto
 import cl.duoc.mpazpro.ui.components.AppScaffold
 

@@ -29,4 +29,6 @@ object ApiClient {
 
     val auth: AuthApi = retrofit.create(AuthApi::class.java)
     val estudiante: EstudianteApi = retrofit.create(EstudianteApi::class.java)
+    val docente: DocenteApi = retrofit.create(DocenteApi::class.java)
+    val utp: UtpApi = retrofit.create(UtpApi::class.java)
 }

@@ -1,6 +1,6 @@
 package cl.duoc.mpazpro.data.remote.dto
 
-import cl.duoc.mpazpro.data.local.enums.*
+import cl.duoc.mpazpro.data.model.*
 import kotlinx.serialization.Serializable
 
 @Serializable

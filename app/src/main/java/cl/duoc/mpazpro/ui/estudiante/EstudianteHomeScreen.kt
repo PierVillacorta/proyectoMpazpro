@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.model.Asignatura
 import cl.duoc.mpazpro.ui.components.AppScaffold
 import cl.duoc.mpazpro.ui.theme.colorTema
 import cl.duoc.mpazpro.ui.theme.colorTexto

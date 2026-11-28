@@ -1,12 +1,10 @@
 package cl.duoc.mpazpro.data.repository
 
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Opcion
-import cl.duoc.mpazpro.data.remote.ApiClient
-import cl.duoc.mpazpro.data.remote.ApiResult
-import cl.duoc.mpazpro.data.remote.EstudianteApi
+import cl.duoc.mpazpro.data.model.Asignatura
+import cl.duoc.mpazpro.data.model.Opcion
+import cl.duoc.mpazpro.data.remote.*
 import cl.duoc.mpazpro.data.remote.dto.*
-import cl.duoc.mpazpro.data.remote.llamarApi
+
 
 class EstudianteRepository(private val api: EstudianteApi = ApiClient.estudiante) {
 

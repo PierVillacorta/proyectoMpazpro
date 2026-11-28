@@ -15,18 +15,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cl.duoc.mpazpro.data.local.AppDatabase
-import cl.duoc.mpazpro.data.local.entity.Contenido
-import cl.duoc.mpazpro.data.local.entity.ObjetivoAprendizaje
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.model.Asignatura
 import cl.duoc.mpazpro.ui.components.AppScaffold
 import cl.duoc.mpazpro.ui.theme.colorTema
 import cl.duoc.mpazpro.ui.theme.colorTexto
 import cl.duoc.mpazpro.ui.theme.emoji
 import kotlinx.coroutines.launch
+
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+
 @Composable
 private fun ImagenContenido(nombre: String, descripcion: String) {
     val context = LocalContext.current

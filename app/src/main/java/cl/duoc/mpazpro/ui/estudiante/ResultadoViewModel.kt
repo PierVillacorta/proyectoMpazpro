@@ -1,9 +1,11 @@
 package cl.duoc.mpazpro.ui.estudiante
 
-import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.model.Asignatura
 import cl.duoc.mpazpro.data.remote.ApiResult
 import cl.duoc.mpazpro.data.remote.dto.ResultadoPruebaDto
 import cl.duoc.mpazpro.data.repository.EstudianteRepository

@@ -5,79 +5,84 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import cl.duoc.mpazpro.data.local.AppDatabase
+import cl.duoc.mpazpro.data.remote.dto.UnidadDocenteDto
 
 @Composable
-fun DocenteObjetivosScreen(db: AppDatabase, usuarioId: Int, onFormulario: (String) -> Unit = {}) {
-    val vm: DocenteObjetivosViewModel = viewModel(
-        factory = viewModelFactory { initializer { DocenteObjetivosViewModel(db, usuarioId) } }
-    )
+fun DocenteObjetivosScreen() {
+    val vm: DocenteObjetivosViewModel = viewModel()
+    LaunchedEffect(Unit) { vm.cargar() }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            OutlinedButton(
-                onClick = { onFormulario("actividad") },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Crear nueva actividad")
+    EstadoDeCarga(vm.cargando, vm.error, onReintentar = { vm.cargar() }) {
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text(
+                    "Activa los objetivos que quieres asignar a tu curso y define cuántos intentos " +
+                            "tendrán en la prueba final y en las actividades.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
-        }
+            vm.errorAccion?.let {
+                item { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            if (vm.unidades.isEmpty()) {
+                item { Text("Aún no hay objetivos autorizados por UTP") }
+            }
 
-        item {
-            Text(
-                "Activa los objetivos que quieres asignar a tu curso y define cuántos intentos tendrán en la prueba final.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
+            items(vm.unidades, key = { "${it.asignatura}-${it.unidad}" }) { u ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "${u.asignatura.nombre} · ${u.unidad}",
+                            style = MaterialTheme.typography.titleMedium
+                        )
 
-        items(vm.unidades) { u ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "${u.asignatura.nombre} · ${u.unidad}",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                        Contador(
+                            etiqueta = "Intentos de la prueba",
+                            valor = u.maxIntentosPrueba,
+                            onCambio = { vm.cambiarIntentos(u, it, u.maxIntentosActividad) }
+                        )
+                        Contador(
+                            etiqueta = "Intentos por actividad",
+                            valor = u.maxIntentosActividad,
+                            onCambio = { vm.cambiarIntentos(u, u.maxIntentosPrueba, it) }
+                        )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Intentos de la prueba", Modifier.weight(1f))
-                        OutlinedButton(onClick = { vm.cambiarIntentos(u, u.maxIntentos - 1) }) {
-                            Text("−")
-                        }
-                        Text("${u.maxIntentos}", Modifier.padding(horizontal = 12.dp))
-                        OutlinedButton(onClick = { vm.cambiarIntentos(u, u.maxIntentos + 1) }) {
-                            Text("+")
-                        }
-                    }
+                        Spacer(Modifier.height(4.dp))
 
-                    Spacer(Modifier.height(4.dp))
-
-                    u.objetivos.forEach { oa ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(oa.codigo, fontWeight = FontWeight.Bold)
-                                Text(oa.descripcion, style = MaterialTheme.typography.bodySmall)
+                        u.objetivos.forEach { item ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.objetivo.codigo, fontWeight = FontWeight.Bold)
+                                    Text(item.objetivo.descripcion, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(
+                                    checked = item.asignado,
+                                    onCheckedChange = { vm.alternarAsignacion(item.objetivo.id, it) }
+                                )
                             }
-                            Switch(
-                                checked = oa.id in vm.asignados,
-                                onCheckedChange = { vm.alternarAsignacion(oa.id) }
-                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Contador(etiqueta: String, valor: Int, onCambio: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(etiqueta, Modifier.weight(1f))
+        OutlinedButton(onClick = { onCambio(valor - 1) }, enabled = valor > 1) { Text("−") }
+        Text("$valor", Modifier.padding(horizontal = 12.dp))
+        OutlinedButton(onClick = { onCambio(valor + 1) }, enabled = valor < 5) { Text("+") }
     }
 }

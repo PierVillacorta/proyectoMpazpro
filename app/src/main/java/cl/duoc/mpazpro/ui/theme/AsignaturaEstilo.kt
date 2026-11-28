@@ -1,7 +1,7 @@
 package cl.duoc.mpazpro.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import cl.duoc.mpazpro.data.local.enums.Asignatura
+import cl.duoc.mpazpro.data.model.Asignatura
 
 val Asignatura.colorTema: Color
     get() = when (this) {

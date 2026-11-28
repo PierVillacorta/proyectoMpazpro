@@ -1,8 +1,8 @@
 package cl.duoc.mpazpro.ui.navigation
 
 import android.net.Uri
-import cl.duoc.mpazpro.data.local.enums.Asignatura
-import cl.duoc.mpazpro.data.local.enums.Rol
+import cl.duoc.mpazpro.data.model.Asignatura
+import cl.duoc.mpazpro.data.model.Rol
 import cl.duoc.mpazpro.data.remote.dto.UsuarioDto
 
 object Rutas {
@@ -10,6 +10,7 @@ object Rutas {
     const val ESTUDIANTE = "estudiante/{usuarioId}"
     const val DOCENTE = "docente/{usuarioId}"
     const val UTP = "utp/{usuarioId}"
+    const val CREAR_OBJETIVO = "crear-objetivo/{usuarioId}"
     const val UNIDAD = "unidad/{usuarioId}/{asignatura}/{unidad}"
     const val PRUEBA = "prueba/{usuarioId}/{asignatura}/{unidad}"
     const val RESULTADO = "resultado/{usuarioId}/{asignatura}/{unidad}/{intento}"
@@ -24,7 +25,7 @@ object Rutas {
 
     fun rolRequerido(ruta: String): Rol? = when (ruta) {
         ESTUDIANTE, UNIDAD, ACTIVIDADES, PRUEBA, RESULTADO -> Rol.ESTUDIANTE
-        DOCENTE -> Rol.DOCENTE
+        DOCENTE, CREAR_OBJETIVO -> Rol.DOCENTE
         UTP -> Rol.UTP
         else -> null
     }
@@ -43,6 +44,7 @@ object Rutas {
     fun estudiante(id: Int) = "estudiante/$id"
     fun docente(id: Int) = "docente/$id"
     fun utp(id: Int) = "utp/$id"
+    fun crearObjetivo(id: Int) = "crear-objetivo/$id"
 
     fun unidad(usuarioId: Int, asignatura: Asignatura, unidad: String) =
         "unidad/$usuarioId/${asignatura.name}/${Uri.encode(unidad)}"
