@@ -22,5 +22,21 @@ val TarjetaOscura = Color(0xFF2A2A2A)
 val TextoOscuro = Color(0xFFE6E6E6)
 val TextoSecundarioOscuro = Color(0xFFC4C4C8)
 
-// Éxito (se usa para "fortaleza")
+// Éxito (se usa para "fortaleza" y "autorizado")
 val Verde = Color(0xFF2E7D32)
+val VerdeTenue = Color(0xFFDDEFE0)
+val VerdeTenueOscuro = Color(0xFF1C3A26)
+
+// Estados intermedios (p. ej. "en revisión", "pendiente de validación")
+val Ambar = Color(0xFFB7791F)
+val AmbarTenue = Color(0xFFFBECCF)
+val AmbarTenueOscuro = Color(0xFF3D3116)
+
+// Alerta (p. ej. "necesita refuerzo")
+val Rojo = Color(0xFFB3261E)
+val RojoTenue = Color(0xFFF9DEDC)
+val RojoTenueOscuro = Color(0xFF442726)
+
+// Neutro (p. ej. "borrador")
+val GrisTenue = Color(0xFFE4E3E6)
+val GrisTenueOscuro = Color(0xFF34343A)

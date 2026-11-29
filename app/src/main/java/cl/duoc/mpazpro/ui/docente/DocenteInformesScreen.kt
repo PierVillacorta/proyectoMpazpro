@@ -15,15 +15,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import cl.duoc.mpazpro.data.model.Clasificacion
 import cl.duoc.mpazpro.data.model.EstadoInforme
+import cl.duoc.mpazpro.ui.components.AvisoError
+import cl.duoc.mpazpro.ui.components.ClasificacionChip
+import cl.duoc.mpazpro.ui.components.CodigoChip
+import cl.duoc.mpazpro.ui.components.EstadoChip
+import cl.duoc.mpazpro.ui.theme.colorTema
 
 @Composable
 fun DocenteInformesScreen() {
@@ -71,75 +75,113 @@ fun DocenteInformesScreen() {
     }
 
     EstadoDeCarga(vm.cargando, vm.error, onReintentar = { vm.cargar() }) {
+        val pendientes = vm.informes.count { it.estado == EstadoInforme.PENDIENTE_VALIDACION }
+
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Informes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Se generan por reglas según las respuestas; no son un diagnóstico" +
+                                (if (pendientes > 0) " · $pendientes por validar" else ""),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             item {
                 OutlinedButton(
                     onClick = { lanzadorCsv.launch("informes_pedagogicos.csv") },
                     enabled = vm.informes.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("⬇ Descargar informes (CSV)")
+                    Text("Descargar todos (CSV)")
                 }
             }
-            item {
-                Text(
-                    "Estos informes se generan por reglas según las respuestas correctas e incorrectas. " +
-                            "No son un diagnóstico: requieren tu validación.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
             vm.errorAccion?.let {
-                item { Text(it, color = MaterialTheme.colorScheme.error) }
+                item { AvisoError(it) }
             }
             if (vm.informes.isEmpty()) {
-                item { Text("Aún no hay informes generados") }
+                item {
+                    Text(
+                        "Aún no hay informes generados",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             items(vm.informes, key = { it.id }) { i ->
-                val colorClasificacion = when (i.clasificacion) {
-                    Clasificacion.FORTALEZA -> Color(0xFF2E7D32)
-                    Clasificacion.NECESITA_REFUERZO -> MaterialTheme.colorScheme.error
-                    Clasificacion.EN_DESARROLLO -> MaterialTheme.colorScheme.onSurface
-                }
-
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${i.alumno} · ${i.asignatura.nombre}", fontWeight = FontWeight.Bold)
-                        Text(
-                            "${i.unidad} · ${i.codigoOa} · intento ${i.intento}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text("${i.correctas} correctas · ${i.incorrectas} incorrectas · ${i.porcentaje} %")
-                        Text(i.clasificacion.etiqueta, color = colorClasificacion, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Generado: ${i.fecha} · ${i.estado.etiqueta}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-
-                        when (i.estado) {
-                            EstadoInforme.VALIDADO -> Text(
-                                "Validado por ${i.docenteResponsable}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            EstadoInforme.PENDIENTE_VALIDACION -> Button(onClick = { vm.validar(i.id) }) {
-                                Text("Validar informe")
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text(i.alumno, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CodigoChip(i.codigoOa, i.asignatura.colorTema)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "${i.asignatura.nombre} · ${i.unidad} · intento ${i.intento}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            EstadoInforme.GENERADO -> Unit
+                            EstadoChip(i.estado)
                         }
 
-                        TextButton(
-                            onClick = { vm.descargarPdf(i.id) },
-                            enabled = vm.descargando == null
+                        HorizontalDivider()
+
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Metrica("Correctas", "${i.correctas}")
+                            Metrica("Incorrectas", "${i.incorrectas}")
+                            Metrica("Logro", "${i.porcentaje}%")
+                        }
+
+                        ClasificacionChip(i.clasificacion)
+
+                        Text(
+                            when (i.estado) {
+                                EstadoInforme.VALIDADO -> "Generado el ${i.fecha} · validado por ${i.docenteResponsable}"
+                                else -> "Generado el ${i.fecha}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(if (vm.descargando == i.id) "Descargando…" else "⬇ PDF")
+                            if (i.estado == EstadoInforme.PENDIENTE_VALIDACION) {
+                                Button(onClick = { vm.validar(i.id) }, modifier = Modifier.weight(1f)) {
+                                    Text("Validar informe")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { vm.descargarPdf(i.id) },
+                                enabled = vm.descargando == null,
+                                modifier = if (i.estado == EstadoInforme.PENDIENTE_VALIDACION) Modifier else Modifier.weight(1f)
+                            ) {
+                                Text(if (vm.descargando == i.id) "Descargando…" else "Descargar PDF")
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Metrica(etiqueta: String, valor: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(valor, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(etiqueta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
